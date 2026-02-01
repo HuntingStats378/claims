@@ -1,1 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>YouTube Channel Claim Toplist</title>
 
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #0f0f0f;
+    color: #fff;
+    padding: 20px;
+}
+
+h1 {
+    margin-bottom: 5px;
+}
+
+p {
+    color: #aaa;
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+    margin-top: 20px;
+}
+
+th, td {
+    border: 1px solid #333;
+    padding: 10px;
+    text-align: left;
+    vertical-align: middle;
+}
+
+th {
+    background: #1f1f1f;
+    cursor: pointer;
+}
+
+tr:nth-child(even) {
+    background: #151515;
+}
+
+img {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    margin-right: 8px;
+    vertical-align: middle;
+}
+
+a {
+    color: #4da3ff;
+    text-decoration: none;
+}
+
+small {
+    color: #aaa;
+}
+</style>
+</head>
+<body>
+
+<h1>📊 YouTube Channel Claims</h1>
+<p>Click column headers to sort • Sorted by most recently claimed</p>
+
+<table id="toplist">
+<thead>
+<tr>
+    <th>#</th>
+    <th>Channel</th>
+    <th>Country</th>
+    <th data-sort="date">Claim Date</th>
+    <th data-sort="days">Days Since Claimed</th>
+    <th data-sort="subs">Subscribers</th>
+    <th data-sort="views">Views</th>
+    <th data-sort="growth">Daily Growth</th>
+    <th data-sort="videos">Videos</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+
+<script>
+let rows = [];
+let sortDir = -1;
+
+async function loadCSV() {
+    const res = await fetch("ids.csv");
+    const text = await res.text();
+    return text.trim().split("\n").map(line => {
+        const [id, date] = line.split(",");
+        return { id: id.trim(), date: date.trim() };
+    });
+}
+
+async function loadAnalytics(ids) {
+    const cacheKey = "yt_claims_cache";
+    const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
+
+    if (cached && Date.now() - cached.time < 600000) {
+        return cached.data;
+    }
+
+    const res = await fetch(
+        "https://ests.sctools.org/api/get/" + ids.join(",")
+    );
+    const data = await res.json();
+
+    localStorage.setItem(cacheKey, JSON.stringify({
+        time: Date.now(),
+        data
+    }));
+
+    return data;
+}
+
+function render() {
+    const tbody = document.querySelector("tbody");
+    tbody.innerHTML = "";
+
+    rows.forEach((r, i) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+            <td>${i + 1}</td>
+            <td>
+                <img src="${r.avatar}">
+                <a href="https://youtube.com/channel/${r.id}" target="_blank">
+                    <strong>${r.name}</strong>
+                </a><br>
+                <small>${r.id}</small>
+            </td>
+            <td>${r.country || "—"}</td>
+            <td>${r.date}</td>
+            <td>${r.days}</td>
+            <td>${r.subs.toLocaleString()}</td>
+            <td>${r.views.toLocaleString()}</td>
+            <td>${r.growth.toLocaleString()}</td>
+            <td>${r.videos}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+function sortBy(key) {
+    sortDir *= -1;
+    rows.sort((a, b) => {
+        if (key === "date") {
+            return (new Date(a.date) - new Date(b.date)) * sortDir;
+        }
+        return (a[key] - b[key]) * sortDir;
+    });
+    render();
+}
+
+async function init() {
+    const claims = await loadCSV();
+
+    claims.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    const apiData = await loadAnalytics(claims.map(c => c.id));
+
+    const lookup = {};
+    apiData.forEach(entry => {
+        lookup[entry.info.id] = entry;
+    });
+
+    rows = claims.map(c => {
+        const d = lookup[c.id];
+        const claimDate = new Date(c.date);
+        const daysSince = Math.floor(
+            (Date.now() - claimDate) / (1000 * 60 * 60 * 24)
+        );
+
+        return {
+            id: c.id,
+            date: c.date,
+            days: daysSince,
+            name: d.info.name,
+            avatar: d.info.avatar,
+            country: d.info.country,
+            subs: Number(d.stats.estCount),
+            views: Number(d.stats.viewCount),
+            growth: d.averages.daily,
+            videos: d.stats.videoCount
+        };
+    });
+
+    render();
+
+    document.querySelectorAll("th[data-sort]").forEach(th => {
+        th.addEventListener("click", () => sortBy(th.dataset.sort));
+    });
+}
+
+init();
+</script>
+
+</body>
+</html>
