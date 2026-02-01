@@ -87,7 +87,7 @@ let rows = [];
 let sortDir = -1;
 
 async function loadCSV() {
-    const res = await fetch("ids.csv");
+    const res = await fetch("channels.csv");
     const text = await res.text();
     return text.trim().split("\n").map(line => {
         const [id, date] = line.split(",");
