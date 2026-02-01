@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <title>YouTube Channel Claim Toplist</title>
 
+<!-- Odometer -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/odometer.js/0.4.8/themes/odometer-theme-default.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/odometer.js/0.4.8/odometer.min.js"></script>
+
 <style>
 body {
     font-family: Arial, sans-serif;
@@ -12,13 +16,8 @@ body {
     padding: 20px;
 }
 
-h1 {
-    margin-bottom: 5px;
-}
-
-p {
-    color: #aaa;
-}
+h1 { margin-bottom: 5px; }
+p { color: #aaa; }
 
 table {
     border-collapse: collapse;
@@ -34,7 +33,7 @@ th, td {
 }
 
 th {
-    background: #1f1f1f;
+    background: #1f0f0f;
     cursor: pointer;
 }
 
@@ -55,8 +54,10 @@ a {
     text-decoration: none;
 }
 
-small {
-    color: #aaa;
+small { color: #aaa; }
+
+.odometer {
+    font-size: 14px;
 }
 </style>
 </head>
@@ -70,12 +71,10 @@ small {
 <tr>
     <th>#</th>
     <th>Channel</th>
-    <th>Country</th>
     <th data-sort="date">Claim Date</th>
     <th data-sort="days">Days Since Claimed</th>
     <th data-sort="subs">Subscribers</th>
     <th data-sort="views">Views</th>
-    <th data-sort="growth">Daily Growth</th>
     <th data-sort="videos">Videos</th>
 </tr>
 </thead>
@@ -116,6 +115,10 @@ async function loadAnalytics(ids) {
     return data;
 }
 
+function odometerCell(value) {
+    return `<span class="odometer" data-value="${value}">0</span>`;
+}
+
 function render() {
     const tbody = document.querySelector("tbody");
     tbody.innerHTML = "";
@@ -131,15 +134,20 @@ function render() {
                 </a><br>
                 <small>${r.id}</small>
             </td>
-            <td>${r.country || "—"}</td>
             <td>${r.date}</td>
-            <td>${r.days}</td>
-            <td>${r.subs.toLocaleString()}</td>
-            <td>${r.views.toLocaleString()}</td>
-            <td>${r.growth.toLocaleString()}</td>
-            <td>${r.videos}</td>
+            <td>${odometerCell(r.days)}</td>
+            <td>${odometerCell(r.subs)}</td>
+            <td>${odometerCell(r.views)}</td>
+            <td>${odometerCell(r.videos)}</td>
         `;
         tbody.appendChild(tr);
+    });
+
+    // Trigger odometer updates
+    document.querySelectorAll(".odometer").forEach(el => {
+        setTimeout(() => {
+            el.innerHTML = el.dataset.value;
+        }, 100);
     });
 }
 
@@ -156,15 +164,11 @@ function sortBy(key) {
 
 async function init() {
     const claims = await loadCSV();
-
     claims.sort((a, b) => new Date(b.date) - new Date(a.date));
 
     const apiData = await loadAnalytics(claims.map(c => c.id));
-
     const lookup = {};
-    apiData.forEach(entry => {
-        lookup[entry.info.id] = entry;
-    });
+    apiData.forEach(e => lookup[e.info.id] = e);
 
     rows = claims.map(c => {
         const d = lookup[c.id];
@@ -179,10 +183,8 @@ async function init() {
             days: daysSince,
             name: d.info.name,
             avatar: d.info.avatar,
-            country: d.info.country,
             subs: Number(d.stats.estCount),
             views: Number(d.stats.viewCount),
-            growth: d.averages.daily,
             videos: d.stats.videoCount
         };
     });
@@ -190,7 +192,7 @@ async function init() {
     render();
 
     document.querySelectorAll("th[data-sort]").forEach(th => {
-        th.addEventListener("click", () => sortBy(th.dataset.sort));
+        th.onclick = () => sortBy(th.dataset.sort);
     });
 }
 
